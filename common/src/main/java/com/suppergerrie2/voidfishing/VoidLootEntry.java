@@ -63,22 +63,28 @@ public class VoidLootEntry extends LootPoolSingletonContainer {
             Constants.LOG.warn("Failed to determine player for void loot entry.");
             return;
         }
+
         var stack = voidStorage.takeRandom(uuid, lootContext.getRandom());
 
         stackConsumer.accept(stack);
     }
 
     private static @Nullable UUID getUuid(@NotNull LootContext lootContext) {
-        UUID uuid = null;
-        Entity thisEntity = lootContext.getParam(LootContextParams.THIS_ENTITY);
-        if (thisEntity instanceof Player player) {
-            uuid = player.getUUID();
-        } else if (thisEntity instanceof FishingHook fishingHook) {
-            Player player = fishingHook.getPlayerOwner();
-            if (player != null) {
-                uuid = player.getUUID();
+        Entity thisEntity = lootContext.getParamOrNull(LootContextParams.THIS_ENTITY);
+        switch (thisEntity) {
+            case Player player -> {
+                return player.getUUID();
+            }
+            case FishingHook fishingHook -> {
+                Player player = fishingHook.getPlayerOwner();
+                if (player != null) {
+                    return player.getUUID();
+                }
+                return null;
+            }
+            case null, default -> {
+                return null;
             }
         }
-        return uuid;
     }
 }
