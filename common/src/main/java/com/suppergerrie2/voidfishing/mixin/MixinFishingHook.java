@@ -6,6 +6,7 @@ import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.llamalad7.mixinextras.sugar.Local;
+import com.suppergerrie2.voidfishing.Constants;
 import com.suppergerrie2.voidfishing.LootTable;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
@@ -57,7 +58,8 @@ public class MixinFishingHook {
 
     @WrapOperation(method = "retrieve", at = @At(value = "INVOKE", target = "Lnet/minecraft/server/ReloadableServerRegistries$Holder;getLootTable(Lnet/minecraft/resources/ResourceKey;)Lnet/minecraft/world/level/storage/loot/LootTable;"))
     private net.minecraft.world.level.storage.loot.LootTable voidLootTable(ReloadableServerRegistries.Holder instance, ResourceKey<net.minecraft.world.level.storage.loot.LootTable> lootTableKey, Operation<net.minecraft.world.level.storage.loot.LootTable> original) {
-        if(!voidFishing$inVoid()) {
+        if(!voidFishing$aboveVoid()) {
+            Constants.LOG.info("Not in void so falling back to default fishing loot table.");
             return original.call(instance, lootTableKey);
         }
 
@@ -68,6 +70,13 @@ public class MixinFishingHook {
     private boolean voidFishing$inVoid() {
         var thus = (FishingHook) (Object) this;
         return thus.blockPosition().getY() < thus.level().getMinBuildHeight();
+    }
+
+    @Unique
+    private boolean voidFishing$aboveVoid() {
+        var thus = (FishingHook) (Object) this;
+
+        return thus.blockPosition().getY() < thus.level().getMinBuildHeight() + 1 && thus.level().getBlockState(thus.blockPosition()).isAir();
     }
 
 }
