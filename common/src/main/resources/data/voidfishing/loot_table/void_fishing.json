@@ -6,9 +6,14 @@
       "entries": [
         {
           "type": "voidfishing:void",
+          "global": false,
           "fallback": {
-            "type": "minecraft:loot_table",
-            "value": "minecraft:gameplay/fishing/junk"
+            "type": "voidfishing:void",
+            "global": true,
+            "fallback": {
+              "type": "minecraft:loot_table",
+              "value": "minecraft:gameplay/fishing/junk"
+            }
           }
         }
       ],

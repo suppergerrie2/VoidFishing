@@ -1,5 +1,6 @@
 package com.suppergerrie2.voidfishing;
 
+import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import net.minecraft.world.entity.Entity;
@@ -13,6 +14,8 @@ import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.level.storage.loot.predicates.LootItemCondition;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.util.List;
 import java.util.UUID;
@@ -20,16 +23,22 @@ import java.util.function.Consumer;
 
 public class VoidLootEntry extends LootPoolSingletonContainer {
 
+    private static final Logger LOG = LoggerFactory.getLogger(VoidLootEntry.class);
+
     public static final MapCodec<VoidLootEntry> CODEC = RecordCodecBuilder.mapCodec(inst ->
-            inst.group(LootPoolEntries.CODEC.fieldOf("fallback").forGetter(v -> v.fallback))
-                    .and(singletonFields(inst))
-                    .apply(inst, VoidLootEntry::new));
+            inst.group(
+                    LootPoolEntries.CODEC.fieldOf("fallback").forGetter(v -> v.fallback),
+                    Codec.BOOL.optionalFieldOf("global", false).forGetter(v -> v.global))
+                .and(singletonFields(inst))
+                .apply(inst, VoidLootEntry::new));
 
     private final LootPoolEntryContainer fallback;
+    private final boolean global;
 
-    protected VoidLootEntry(LootPoolEntryContainer fallback, int weight, int quality, List<LootItemCondition> conditions, List<LootItemFunction> functions) {
+    protected VoidLootEntry(LootPoolEntryContainer fallback, boolean global, int weight, int quality, List<LootItemCondition> conditions, List<LootItemFunction> functions) {
         super(weight, quality, conditions, functions);
         this.fallback = fallback;
+        this.global = global;
     }
 
     @Override
@@ -43,10 +52,12 @@ public class VoidLootEntry extends LootPoolSingletonContainer {
         var uuid = getUuid(lootContext);
         // If there is nothing stored, or we cannot determine the player, or the player has nothing stored in the void
         // then run the fallback.
-        if (voidStorage == null || uuid == null || voidStorage.isEmpty(uuid)) {
+        if (voidStorage == null || uuid == null || (global ? voidStorage.isEmpty() : voidStorage.isEmpty(uuid))) {
+            LOG.info("Falling back: voidStorage={}, uuid={}", voidStorage, uuid);
             return fallback.expand(lootContext, entryConsumer);
         }
 
+        LOG.info("Expanding VoidLoot");
         return super.expand(lootContext, entryConsumer);
     }
 
@@ -54,17 +65,19 @@ public class VoidLootEntry extends LootPoolSingletonContainer {
     protected void createItemStack(@NotNull Consumer<ItemStack> stackConsumer, @NotNull LootContext lootContext) {
         var voidStorage = lootContext.getLevel().getDataStorage().get(VoidSavedData.factory(), Constants.MOD_ID);
         if (voidStorage == null) {
+            LOG.warn("Trying to create VoidLoot but no voidStorage found!");
             return;
         }
 
         UUID uuid = getUuid(lootContext);
 
         if (uuid == null) {
-            Constants.LOG.warn("Failed to determine player for void loot entry.");
+            LOG.warn("Failed to determine player for void loot entry.");
             return;
         }
 
-        var stack = voidStorage.takeRandom(uuid, lootContext.getRandom());
+        var stack = global ? voidStorage.takeRandom(lootContext.getRandom()) : voidStorage.takeRandom(uuid, lootContext.getRandom());
+        LOG.info("Found stack: {}", stack);
 
         stackConsumer.accept(stack);
     }

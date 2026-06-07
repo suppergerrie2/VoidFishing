@@ -11,6 +11,8 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.saveddata.SavedData;
 import org.jetbrains.annotations.NotNull;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 
 import java.util.*;
 
@@ -54,6 +56,27 @@ public class VoidSavedData extends SavedData {
         return options.remove(index);
     }
 
+    public ItemStack takeRandom(RandomSource random) {
+        if (storedItems.isEmpty()) return ItemStack.EMPTY;
+
+        List<List<ItemStack>> items = storedItems.values().stream().toList();
+        var sums = items.stream().mapToInt(List::size).toArray();
+        var totalSum = Arrays.stream(sums).sum();
+
+        int index = random.nextInt(totalSum);
+
+        for (int i = 0; i < sums.length; i++) {
+            if(sums[i] <= index) {
+                index-=sums[i];
+                continue;
+            }
+
+            return items.get(i).remove(index);
+        }
+
+        return ItemStack.EMPTY;
+    }
+
     public void put(Player player, Collection<ItemStack> stacks) {
         if (stacks.isEmpty()) return;
 
@@ -64,4 +87,9 @@ public class VoidSavedData extends SavedData {
     public boolean isEmpty(UUID uuid) {
         return !storedItems.containsKey(uuid) || storedItems.get(uuid).isEmpty();
     }
+
+    public boolean isEmpty() {
+        return storedItems.values().stream().allMatch(List::isEmpty);
+    }
+
 }
