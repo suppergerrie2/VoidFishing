@@ -10,6 +10,7 @@
           "fallback": {
             "type": "voidfishing:void",
             "global": true,
+            "minimumItemAge": 6000,
             "fallback": {
               "type": "minecraft:loot_table",
               "value": "minecraft:gameplay/fishing/junk"

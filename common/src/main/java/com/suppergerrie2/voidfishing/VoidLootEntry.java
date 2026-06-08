@@ -25,20 +25,19 @@ public class VoidLootEntry extends LootPoolSingletonContainer {
 
     private static final Logger LOG = LoggerFactory.getLogger(VoidLootEntry.class);
 
-    public static final MapCodec<VoidLootEntry> CODEC = RecordCodecBuilder.mapCodec(inst ->
-            inst.group(
-                    LootPoolEntries.CODEC.fieldOf("fallback").forGetter(v -> v.fallback),
-                    Codec.BOOL.optionalFieldOf("global", false).forGetter(v -> v.global))
-                .and(singletonFields(inst))
-                .apply(inst, VoidLootEntry::new));
+    public static final MapCodec<VoidLootEntry> CODEC = RecordCodecBuilder.mapCodec(inst -> inst.group(LootPoolEntries.CODEC.fieldOf("fallback").forGetter(v -> v.fallback), Codec.BOOL.optionalFieldOf("global", false).forGetter(v -> v.global), Codec.intRange(0, Integer.MAX_VALUE).optionalFieldOf("minimumItemAge", 0).forGetter(v -> v.minItemAge), Codec.intRange(0, Integer.MAX_VALUE).optionalFieldOf("maximumItemAge", Integer.MAX_VALUE).forGetter(v -> v.maxItemAge)).and(singletonFields(inst)).apply(inst, VoidLootEntry::new));
 
     private final LootPoolEntryContainer fallback;
     private final boolean global;
+    private final int minItemAge;
+    private final int maxItemAge;
 
-    protected VoidLootEntry(LootPoolEntryContainer fallback, boolean global, int weight, int quality, List<LootItemCondition> conditions, List<LootItemFunction> functions) {
+    protected VoidLootEntry(LootPoolEntryContainer fallback, boolean global, int minItemAge, int maxItemAge, int weight, int quality, List<LootItemCondition> conditions, List<LootItemFunction> functions) {
         super(weight, quality, conditions, functions);
         this.fallback = fallback;
         this.global = global;
+        this.minItemAge = minItemAge;
+        this.maxItemAge = maxItemAge;
     }
 
     @Override
@@ -50,9 +49,11 @@ public class VoidLootEntry extends LootPoolSingletonContainer {
     public boolean expand(LootContext lootContext, @NotNull Consumer<LootPoolEntry> entryConsumer) {
         var voidStorage = lootContext.getLevel().getDataStorage().get(VoidSavedData.factory(), Constants.MOD_ID);
         var uuid = getUuid(lootContext);
+        long gameTime = lootContext.getLevel().getGameTime();
+
         // If there is nothing stored, or we cannot determine the player, or the player has nothing stored in the void
         // then run the fallback.
-        if (voidStorage == null || uuid == null || (global ? voidStorage.isEmpty() : voidStorage.isEmpty(uuid))) {
+        if (voidStorage == null || (global ? !voidStorage.hasItems(minItemAge, maxItemAge, gameTime) : uuid == null || !voidStorage.hasItems(uuid, minItemAge, maxItemAge, gameTime))) {
             LOG.info("Falling back: voidStorage={}, uuid={}", voidStorage, uuid);
             return fallback.expand(lootContext, entryConsumer);
         }
@@ -76,7 +77,7 @@ public class VoidLootEntry extends LootPoolSingletonContainer {
             return;
         }
 
-        var stack = global ? voidStorage.takeRandom(lootContext.getRandom()) : voidStorage.takeRandom(uuid, lootContext.getRandom());
+        var stack = global ? voidStorage.takeRandom(lootContext.getRandom(), minItemAge, maxItemAge, lootContext.getLevel().getGameTime()) : voidStorage.takeRandom(uuid, lootContext.getRandom(), minItemAge, maxItemAge, lootContext.getLevel().getGameTime());
         LOG.info("Found stack: {}", stack);
 
         stackConsumer.accept(stack);
