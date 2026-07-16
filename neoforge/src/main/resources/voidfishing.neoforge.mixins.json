@@ -3,10 +3,14 @@
   "minVersion": "0.8",
   "package": "com.suppergerrie2.voidfishing.mixin",
   "compatibilityLevel": "JAVA_21",
-  "mixins": [],
+  "mixins": [
+  ],
   "client": [],
   "server": [],
   "injectors": {
     "defaultRequire": 1
+  },
+  "mixinextras": {
+    "minVersion": "0.5.3"
   }
 }

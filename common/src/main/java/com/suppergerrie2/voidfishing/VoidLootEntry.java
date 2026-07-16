@@ -77,7 +77,7 @@ public class VoidLootEntry extends LootPoolSingletonContainer {
             return;
         }
 
-        var stack = global ? voidStorage.takeRandom(lootContext.getRandom(), minItemAge, maxItemAge, lootContext.getLevel().getGameTime()) : voidStorage.takeRandom(uuid, lootContext.getRandom(), minItemAge, maxItemAge, lootContext.getLevel().getGameTime());
+        var stack = global ? voidStorage.takeRandom(lootContext.getRandom(), minItemAge, maxItemAge, lootContext.getLevel().getGameTime()) : voidStorage.takeRandomForPlayer(uuid, lootContext.getRandom(), minItemAge, maxItemAge, lootContext.getLevel().getGameTime());
         LOG.info("Found stack: {}", stack);
 
         stackConsumer.accept(stack);

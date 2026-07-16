@@ -22,7 +22,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 
 @Mixin(FishingHook.class)
-public class MixinFishingHook {
+public class FishingHookMixin {
 
     @ModifyVariable(method = "tick", name = "f", at = @At(value = "STORE", ordinal = 0))
     float modifyF(float f) {
