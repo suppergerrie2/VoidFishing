@@ -17,6 +17,9 @@ import java.util.stream.IntStream;
 
 public class VoidSavedData extends SavedData {
 
+    // How many stacks to check to merge with
+    private static final int CHECK_MERGE_COUNT = 32;
+
     private static final Codec<Map<UUID, List<ItemEntry>>> STORED_ITEMS_CODEC = Codec.unboundedMap(UUIDUtil.STRING_CODEC, ItemEntry.CODEC.listOf().xmap(ArrayList::new, l -> l));
     private static final Codec<List<ItemEntry>> GLOBAL_STORAGE_CODEC = Codec.list(ItemEntry.CODEC);
 
@@ -75,10 +78,10 @@ public class VoidSavedData extends SavedData {
 
         List<List<ItemEntry>> items = playerStoredItems.values().stream().toList();
         var sums =
-        IntStream.concat(
-                items.stream().mapToInt(l -> (int) l.stream().filter(e -> e.withinAge(minItemAge, maxItemAge, gameTime)).count()),
-                IntStream.of(Math.toIntExact(global.stream().filter(e -> e.withinAge(0, maxItemAge, gameTime)).count()))
-        ).toArray();
+                IntStream.concat(
+                        items.stream().mapToInt(l -> (int) l.stream().filter(e -> e.withinAge(minItemAge, maxItemAge, gameTime)).count()),
+                        IntStream.of(Math.toIntExact(global.stream().filter(e -> e.withinAge(0, maxItemAge, gameTime)).count()))
+                ).toArray();
         var totalSum = Arrays.stream(sums).sum();
         if (totalSum <= 0) return ItemStack.EMPTY;
 
@@ -111,6 +114,31 @@ public class VoidSavedData extends SavedData {
         this.playerStoredItems.computeIfAbsent(player.getUUID(), k -> new ArrayList<>()).addAll(stacks.stream().map(s -> new ItemEntry(s, gameTime)).toList());
     }
 
+    public void addGlobal(ItemStack stack, long gameTime) {
+        this.setDirty();
+
+        if (!stack.isStackable()) {
+            global.add(new ItemEntry(stack, gameTime));
+            return;
+        }
+
+        for (int i = Math.max(global.size() - CHECK_MERGE_COUNT, 0); i < global.size() && !stack.isEmpty(); i++) {
+            var existingEntry = global.get(i);
+            ItemStack existingStack = existingEntry.stack;
+
+            if (existingStack.isStackable() && ItemStack.isSameItemSameComponents(stack, existingStack)) {
+                var newCount = Math.min(existingStack.getMaxStackSize(), existingStack.getCount() + stack.getCount());
+                var moved = newCount - existingStack.getCount();
+                existingStack.setCount(newCount);
+                stack.setCount(stack.getCount() - moved);
+            }
+        }
+
+        if (!stack.isEmpty()) {
+            global.add(new ItemEntry(stack, gameTime));
+        }
+    }
+
     public boolean hasItems(UUID uuid, int minItemAge, int maxItemAge, long gameTime) {
         if (!playerStoredItems.containsKey(uuid)) {
             return false;
@@ -135,10 +163,6 @@ public class VoidSavedData extends SavedData {
             }
             return false;
         });
-    }
-
-    public void addGlobal(ItemStack entity, long gameTime) {
-        global.add(new ItemEntry(entity, gameTime));
     }
 
     public record ItemEntry(ItemStack stack, long droppedTime) {

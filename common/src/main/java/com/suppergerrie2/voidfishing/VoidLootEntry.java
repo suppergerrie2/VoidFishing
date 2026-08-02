@@ -54,11 +54,11 @@ public class VoidLootEntry extends LootPoolSingletonContainer {
         // If there is nothing stored, or we cannot determine the player, or the player has nothing stored in the void
         // then run the fallback.
         if (voidStorage == null || (global ? !voidStorage.hasItems(minItemAge, maxItemAge, gameTime) : uuid == null || !voidStorage.hasItems(uuid, minItemAge, maxItemAge, gameTime))) {
-            LOG.info("Falling back: voidStorage={}, uuid={}", voidStorage, uuid);
+            LOG.trace("Falling back: voidStorage={}, uuid={}", voidStorage, uuid);
             return fallback.expand(lootContext, entryConsumer);
         }
 
-        LOG.info("Expanding VoidLoot");
+        LOG.trace("Expanding VoidLoot: voidStorage={}, uuid={}", voidStorage, uuid);
         return super.expand(lootContext, entryConsumer);
     }
 
@@ -78,7 +78,6 @@ public class VoidLootEntry extends LootPoolSingletonContainer {
         }
 
         var stack = global ? voidStorage.takeRandom(lootContext.getRandom(), minItemAge, maxItemAge, lootContext.getLevel().getGameTime()) : voidStorage.takeRandomForPlayer(uuid, lootContext.getRandom(), minItemAge, maxItemAge, lootContext.getLevel().getGameTime());
-        LOG.info("Found stack: {}", stack);
 
         stackConsumer.accept(stack);
     }
