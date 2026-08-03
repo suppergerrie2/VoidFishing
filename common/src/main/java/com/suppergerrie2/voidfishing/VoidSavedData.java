@@ -6,6 +6,7 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.core.UUIDUtil;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtOps;
+import net.minecraft.resources.RegistryOps;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -23,7 +24,7 @@ public class VoidSavedData extends SavedData {
     private static final Codec<Map<UUID, List<ItemEntry>>> STORED_ITEMS_CODEC = Codec.unboundedMap(UUIDUtil.STRING_CODEC, ItemEntry.CODEC.listOf().xmap(ArrayList::new, l -> l));
     private static final Codec<List<ItemEntry>> GLOBAL_STORAGE_CODEC = Codec.list(ItemEntry.CODEC);
 
-    private static final Codec<VoidSavedData> VOID_SAVED_DATA_CODEC = RecordCodecBuilder.create(instance -> instance.group(STORED_ITEMS_CODEC.fieldOf("stored_items").forGetter(VoidSavedData::getPlayerStoredItems), GLOBAL_STORAGE_CODEC.optionalFieldOf("global", new ArrayList<>()).forGetter(VoidSavedData::getGlobalStorage)).apply(instance, VoidSavedData::new));
+    private static final Codec<VoidSavedData> VOID_SAVED_DATA_CODEC = RecordCodecBuilder.create(instance -> instance.group(STORED_ITEMS_CODEC.optionalFieldOf("stored_items", new HashMap<>()).forGetter(VoidSavedData::getPlayerStoredItems), GLOBAL_STORAGE_CODEC.optionalFieldOf("global", new ArrayList<>()).forGetter(VoidSavedData::getGlobalStorage)).apply(instance, VoidSavedData::new));
 
     private final HashMap<UUID, List<ItemEntry>> playerStoredItems;
 
@@ -44,13 +45,26 @@ public class VoidSavedData extends SavedData {
 
     @Override
     public @NotNull CompoundTag save(@NotNull CompoundTag tag, @NotNull HolderLookup.Provider registries) {
-        STORED_ITEMS_CODEC.encodeStart(NbtOps.INSTANCE, this.playerStoredItems).resultOrPartial(msg -> Constants.LOG.error("Failed to save per player void data: {}", msg)).ifPresent(v -> tag.put("stored_items", v));
-        GLOBAL_STORAGE_CODEC.encodeStart(NbtOps.INSTANCE, this.global).resultOrPartial(msg -> Constants.LOG.error("Failed to save global void data: {}", msg)).ifPresent(v -> tag.put("global", v));
+        STORED_ITEMS_CODEC.encodeStart(RegistryOps.create(NbtOps.INSTANCE, registries), this.playerStoredItems).resultOrPartial(msg -> {
+            Constants.LOG.error("Failed to save per player void data: {}", msg);
+            for (Map.Entry<UUID, List<ItemEntry>> entry : this.playerStoredItems.entrySet()) {
+                Constants.LOG.error("Player {} had:", entry.getKey());
+                for (ItemEntry itemEntry : entry.getValue()) {
+                    Constants.LOG.error("{}", itemEntry.stack);
+                }
+            }
+        }).ifPresent(v -> tag.put("stored_items", v));
+        GLOBAL_STORAGE_CODEC.encodeStart(RegistryOps.create(NbtOps.INSTANCE, registries), this.global).resultOrPartial(msg -> {
+            Constants.LOG.error("Failed to save global void data: {}", msg);
+            for (ItemEntry entry : global) {
+                Constants.LOG.error("{}", entry);
+            }
+        }).ifPresent(v -> tag.put("global", v));
         return tag;
     }
 
-    private static VoidSavedData load(CompoundTag compoundTag, HolderLookup.Provider provider) {
-        return VOID_SAVED_DATA_CODEC.parse(NbtOps.INSTANCE, compoundTag).resultOrPartial(msg -> Constants.LOG.error("Failed to load void data: {}", msg)).orElse(new VoidSavedData(new HashMap<>(), new ArrayList<>()));
+    private static VoidSavedData load(CompoundTag compoundTag, HolderLookup.Provider registries) {
+        return VOID_SAVED_DATA_CODEC.parse(RegistryOps.create(NbtOps.INSTANCE, registries), compoundTag).resultOrPartial(msg -> Constants.LOG.error("Failed to load void data: {}", msg)).orElse(new VoidSavedData(new HashMap<>(), new ArrayList<>()));
     }
 
     public static Factory<VoidSavedData> factory() {
